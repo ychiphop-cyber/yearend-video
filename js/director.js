@@ -92,11 +92,11 @@ export function direct(S, bdIn) {
     const label = `${String(info.month).padStart(2, '0')} · ${ct || info.autoTitle}`;
     const theme = () => (no++ % 4 === 3 ? I : A);
     const push = (s, kind, extra = {}) => content.push({ label, ...s, _k: kind, _ch: ci, ...extra });
-    if (ct || ch.photos.length >= 4) {
-      push({ type: 'title', beats: 4, big: ct || info.autoTitle, sub: (meta.sub || '').trim() || info.dateText, th: ci % 2 ? A : I, in: ['flash', 'zoom', 'wipe'][ci % 3] }, 'title', { _n: ch.photos.length, _explicit: !!ct });
+    if ((ct && !meta.auto) || ch.photos.length >= 4) {
+      push({ type: 'title', beats: 4, big: ct || info.autoTitle, sub: (meta.sub || '').trim() || info.dateText, th: ci % 2 ? A : I, in: ['flash', 'zoom', 'wipe'][ci % 3] }, 'title', { _n: ch.photos.length, _explicit: !!ct && !meta.auto });
     }
     let pool = [], firstBurst = true;
-    const solo = (p) => push({ type: 'photo', beats: 4, p: p.id, layout: p.w > p.h && p.ow >= 1000 ? 'full' : 'solo', lines: null, th: theme() }, 'solo');
+    const solo = (p) => push({ type: 'photo', beats: 4, p: p.id, layout: p.w > p.h && (p.ow >= 1000 || p.clip) ? 'full' : 'solo', lines: null, th: theme() }, 'solo');
     const flush = () => {
       let i = 0;
       const n = pool.length;
@@ -113,7 +113,7 @@ export function direct(S, bdIn) {
     };
     for (const p of ch.photos) {
       const cap = (p.caption || '').trim();
-      if (!cap && !p.star) { pool.push(p); continue; }
+      if (!cap && !p.star && !p.clip) { pool.push(p); continue; }
       flush();
       if (!cap) solo(p);
       else {
@@ -205,6 +205,6 @@ export function direct(S, bdIn) {
     script: { title, scenes, dur, fade },
     bd: { ...bd, dur: bd.dur || dur },
     warnings,
-    stats: { scenes: scenes.length, dur, photos: photos.length - dropped, chapters: chs.length, endEarly },
+    stats: { beats: total, scenes: scenes.length, dur, photos: photos.length - dropped, chapters: chs.length, endEarly },
   };
 }

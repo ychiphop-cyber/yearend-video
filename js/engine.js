@@ -155,6 +155,15 @@ export class Engine {
     this.dur = this.tl.dur;
     this.img = images;
   }
+  // 사진은 그대로, 영상 클립은 장면 안 시간에 맞는 프레임을 돌려준다(끝나면 되감으며 왕복)
+  im(id, t = 0) {
+    const v = this.img[id];
+    if (!v || !v.frames) return v;
+    const n = v.frames.length;
+    if (n === 1) return v.frames[0];
+    const k = Math.max(0, Math.floor(t * v.fps)) % (2 * n - 2);
+    return v.frames[k < n ? k : 2 * n - 2 - k];
+  }
   static async loadFonts(base = './fonts/Pretendard-') {
     const faces = [['Black', '900'], ['ExtraBold', '800'], ['Bold', '700'], ['Medium', '500'], ['Light', '300']];
     await Promise.all(faces.map(async ([n, w]) => {
@@ -323,7 +332,7 @@ export class Engine {
     if (last) drawText(ctx, s.unit, x + nw + 24, 860, 260, { t: tk - 0.08, color: th.fg, anim: 'rise' });
   }
   scene_photo(ctx, s, lt, th) {
-    const img = this.img[s.p];
+    const img = this.im(s.p, lt);
     const pu = this.pulse(s, lt);
     const lay = s.layout;
     const [fx, fy] = s.focus ?? [0.5, 0.4];
@@ -379,8 +388,8 @@ export class Engine {
     const hasLines = !!s.lines || !!s.finale;
     const cy = hasLines ? 455 : 540, maxH = hasLines ? 700 : 860;
     for (let j = Math.max(0, k - 3); j <= k; j++) {
-      const img = this.img[s.ps[j]];
       const t = lt - s.bt(j * per);
+      const img = this.im(s.ps[j], t);
       const seed = s.idx * 13 + j * 7;
       const rot = (rnd(seed) - 0.5) * 0.16, ox = (rnd(seed + 1) - 0.5) * 150, oy = (rnd(seed + 2) - 0.5) * 50;
       const [cw, ch] = cardBox(img, 1040, maxH);
@@ -408,8 +417,8 @@ export class Engine {
     this.drawGhost(ctx, s, lt, th);
     const slotW = (W - 200) / n, boxW = slotW - 50, boxH = 650;
     s.ps.forEach((id, i) => {
-      const img = this.img[id];
       const t = lt - s.bt(s.at ? s.at[i] : i);
+      const img = this.im(id, t);
       const ci = cardIn(t, 0.45);
       const [cw, ch] = cardBox(img, boxW, boxH);
       const rot = ((i % 2 ? 1 : -1) * 0.035) + (rnd(s.idx + i) - 0.5) * 0.02;
