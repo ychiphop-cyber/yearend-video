@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>연말 영상 만들기</title>
+<style>
+  @font-face { font-family: Pretendard; font-weight: 900; src: url(fonts/Pretendard-Black.woff2) format('woff2'); }
+  @font-face { font-family: Pretendard; font-weight: 700; src: url(fonts/Pretendard-Bold.woff2) format('woff2'); }
+  @font-face { font-family: Pretendard; font-weight: 500; src: url(fonts/Pretendard-Medium.woff2) format('woff2'); }
+  :root { --paper: #F4F1EA; --ink: #141414; --line: #DDD8CC; --muted: #6F6A60; --red: #D62828; --card: #FFFFFF; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--paper); color: var(--ink); font-family: Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; font-weight: 500; }
+  header { padding: 36px 28px 8px; max-width: 1500px; margin: 0 auto; }
+  h1 { font-weight: 900; font-size: 44px; letter-spacing: -0.03em; margin: 0 0 8px; }
+  h1 b { color: var(--red); }
+  header p { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.6; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 540px; gap: 28px; max-width: 1500px; margin: 0 auto; padding: 20px 28px 80px; align-items: start; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } #side { position: static !important; } }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; margin-bottom: 18px; }
+  h2 { font-weight: 900; font-size: 22px; margin: 0 0 4px; letter-spacing: -0.02em; }
+  h2 span { color: var(--red); margin-right: 8px; }
+  .hint { color: var(--muted); font-size: 14px; margin: 0 0 14px; line-height: 1.55; }
+  button, .btn { font: inherit; font-weight: 700; border: 0; border-radius: 9px; padding: 10px 16px; background: var(--ink); color: #fff; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  button.small { padding: 5px 9px; font-size: 12px; border-radius: 7px; }
+  button:disabled { opacity: .4; cursor: default; }
+  input[type=text], textarea { font: inherit; width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff; color: var(--ink); }
+  input[type=text]:focus, textarea:focus { outline: 2px solid var(--ink); outline-offset: -1px; }
+  #drop { border: 2px dashed var(--line); border-radius: 12px; padding: 26px; text-align: center; color: var(--muted); }
+  #drop.over { border-color: var(--red); background: #FFF5F3; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .fields label, .chap label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; font-weight: 700; }
+  .chap { background: var(--ink); color: #fff; border-radius: 12px; padding: 14px; margin: 18px 0 10px; }
+  .chap .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-weight: 700; font-size: 14px; }
+  .chap .top em { font-style: normal; color: #FFC914; }
+  .chap .g { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 8px; }
+  .chap label { color: #B9B4A8; }
+  .chap input { border-color: #333; }
+  .chap button.small { background: #2c2c2c; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+  .ph { border: 1px solid var(--line); border-radius: 10px; padding: 8px; background: #fff; }
+  .ph.star { border-color: #E3A008; box-shadow: 0 0 0 2px #FFE9A8; }
+  .ph .thumb { position: relative; height: 130px; background: #EEE9DE; border-radius: 7px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .ph .thumb img { max-width: 100%; max-height: 100%; }
+  .ph .num { position: absolute; left: 6px; top: 6px; background: rgba(0,0,0,.7); color: #FFC914; font-weight: 900; font-size: 12px; padding: 2px 6px; border-radius: 5px; }
+  .ph .acts { position: absolute; right: 5px; top: 5px; display: flex; gap: 4px; }
+  .ph .acts button { padding: 2px 7px; font-size: 13px; background: rgba(0,0,0,.65); border-radius: 6px; }
+  .ph.star .acts .st { background: #E3A008; }
+  .ph input { margin-top: 6px; font-size: 13px; padding: 6px 8px; }
+  .ph .tools { display: flex; gap: 6px; margin-top: 6px; }
+  .ph .tools button { flex: 1; }
+  #side { position: sticky; top: 16px; }
+  canvas { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 10px; display: block; }
+  #seek { width: 100%; margin: 10px 0 6px; }
+  #stat { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  #warn { font-size: 13px; color: #B5451B; margin-top: 8px; line-height: 1.5; }
+  progress { width: 100%; height: 10px; margin-top: 10px; }
+  #musicInfo { font-size: 14px; color: var(--muted); }
+  dialog { border: 0; border-radius: 16px; padding: 0; width: min(920px, 94vw); max-height: 90vh; }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  dialog .in { padding: 24px; }
+  dialog h3 { font-weight: 900; font-size: 20px; margin: 18px 0 6px; }
+  dialog h3:first-child { margin-top: 0; }
+  #sheets { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+  #sheets a { display: block; text-decoration: none; color: var(--ink); font-size: 12px; font-weight: 700; }
+  #sheets img { width: 100%; border-radius: 6px; border: 1px solid var(--line); }
+  textarea { min-height: 110px; font-size: 13px; line-height: 1.5; }
+  .ok { color: #1F9D55; font-weight: 700; font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>연말 영상 <b>만들기</b></h1>
+  <p>사진을 넣으면 날짜순으로 엮어, 음악 박자에 맞춘 타이포그래피 영상으로 만들어 줍니다. 사진과 음악은 이 기기 밖으로 나가지 않습니다.</p>
+</header>
+<main>
+  <div id="left">
+    <section>
+      <h2><span>1</span>사진 넣기</h2>
+      <p class="hint">한 해 사진을 한꺼번에 넣으세요(30~150장 권장). 촬영일 순서로 자동 정렬되고, 며칠 이상 떨어진 사진은 다른 챕터로 나뉩니다.</p>
+      <div id="drop">
+        <div class="row" style="justify-content:center">
+          <button id="pick">사진 고르기</button>
+          <span>또는 여기로 끌어다 놓기</span>
+        </div>
+        <input id="files" type="file" accept="image/*" multiple hidden>
+        <div id="loadInfo" style="margin-top:10px;font-size:14px"></div>
+      </div>
+    </section>
+    <section>
+      <h2><span>2</span>기본 정보와 음악</h2>
+      <p class="hint">음악은 가지고 있는 mp3·m4a 파일을 넣으세요. 넣지 않으면 소리 없는 영상으로 만들어집니다.</p>
+      <div class="fields">
+        <div><label>제목 (보통 연도)</label><input type="text" id="fTitle" placeholder="2026"></div>
+        <div><label>보내는 사람</label><input type="text" id="fFamily" placeholder="예: 하늘이네 가족"></div>
+        <div><label>여는 말 (선택, / 로 나누면 박자마다 한 덩어리)</label><input type="text" id="fOpening" placeholder="전부/우리의/*한 해*."></div>
+        <div><label>마지막 인사</label><input type="text" id="fClosing" placeholder="새해 복 많이 받으세요."></div>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <button id="pickMusic" class="ghost">음악 파일 고르기</button>
+        <input id="music" type="file" accept="audio/*,.mp3,.m4a,.wav" hidden>
+        <span id="musicInfo">음악 없음</span>
+      </div>
+    </section>
+    <section>
+      <h2><span>3</span>문구 쓰기</h2>
+      <p class="hint">
+        사진 아래에 문구를 쓰면 그 사진이 한 장면이 됩니다. 두 줄로 나누려면 <b>/</b>, 강조할 단어는 <b>*별표*</b>로 감싸세요. 예: <b>양 보러 갔는데 / *타조*가 있었다.</b><br>
+        문구가 없는 사진은 여러 장씩 묶여 빠르게 지나갑니다. ★을 누른 사진은 크게, 그리고 마지막 회상 장면에 나옵니다.
+      </p>
+      <div class="row" style="margin-bottom:6px">
+        <button id="aiOpen">AI에게 문구 맡기기</button>
+        <span class="hint" style="margin:0">사진을 보고 문구와 챕터 제목을 대신 써 줍니다(Claude·ChatGPT 앱에 붙여넣는 방식).</span>
+      </div>
+      <div id="list"><p class="hint" style="margin-top:14px">아직 사진이 없습니다.</p></div>
+    </section>
+  </div>
+  <div id="side">
+    <section>
+      <h2><span>4</span>미리보기와 저장</h2>
+      <canvas id="cv" width="960" height="540"></canvas>
+      <input id="seek" type="range" min="0" max="1000" value="0">
+      <div class="row" style="justify-content:space-between">
+        <div class="row">
+          <button id="play" disabled>재생</button>
+          <button id="save" disabled>영상 저장 (mp4)</button>
+        </div>
+        <span id="stat"></span>
+      </div>
+      <progress id="prog" max="1" value="0" hidden></progress>
+      <div id="warn"></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="ai">
+  <div class="in">
+    <div class="row" style="justify-content:space-between"><h3 style="margin:0">AI에게 문구 맡기기</h3><button class="ghost small" id="aiClose">닫기</button></div>
+    <h3>① 가족 소개와 올해 있었던 일</h3>
+    <p class="hint">이름, 나이, 여행지, 꼭 넣고 싶은 이야기를 적을수록 문구가 좋아집니다.</p>
+    <textarea id="memo" placeholder="예: 아빠, 엄마, 첫째 하늘(8살, 올해 초등학교 입학), 둘째(6살). 5월에 할머니 할아버지와 제주 여행. 여름엔 바다에서 처음으로 수영. 꼭 넣고 싶은 이야기: 박물관에서 본 공룡 뼈(사진은 없음)."></textarea>
+    <h3>② 사진 시트 저장</h3>
+    <p class="hint">번호가 붙은 모아보기 이미지입니다. 모두 저장해서 Claude나 ChatGPT 대화창에 첨부하세요.</p>
+    <div class="row" style="margin-bottom:10px"><button id="sheetAll">시트 모두 저장</button><span id="sheetInfo" class="hint" style="margin:0"></span></div>
+    <div id="sheets"></div>
+    <h3>③ 요청문 복사</h3>
+    <p class="hint">복사해서 시트 이미지와 함께 AI에게 보내세요.</p>
+    <div class="row"><button id="copyPrompt">요청문 복사</button><span id="copied" class="ok"></span></div>
+    <h3>④ AI의 답을 붙여넣기</h3>
+    <textarea id="aiReply" placeholder='AI가 준 답( { "title": ... } 로 시작하는 내용 )을 그대로 붙여넣으세요.'></textarea>
+    <div class="row" style="margin-top:10px"><button id="aiApply">적용하기</button><span id="aiMsg" class="hint" style="margin:0"></span></div>
+  </div>
+</dialog>
+
+<script type="module">
+import { Engine } from './js/engine.js';
+import { direct, autoBreaks, chaptersOf, chapterInfo } from './js/director.js';
+import { decodeAudio, analyzeBeats } from './js/beats.js';
+import { exifDate } from './js/exif.js';
+import { exportVideo, canExport } from './js/exporter.js';
+
+const $ = (id) => document.getElementById(id);
+const S = { photos: [], title: '', family: '', closing: '', opening: '', memo: '', music: null, titleTouched: false };
+let eng = null, seq = 0, playing = false, clock0 = 0, tNow = 0, busy = false;
+const cv = $('cv'), ctx = cv.getContext('2d'), au = new Audio();
+const fontsReady = Engine.loadFonts('./fonts/Pretendard-');
+
+// ---------- 저장(문구만, 이 브라우저에) ----------
+const pkey = (p) => 'yev1:' + p.name + ':' + p.size;
+const savePhoto = (p) => { try { localStorage.setItem(pkey(p), JSON.stringify({ c: p.caption, s: p.star, a: p.after, b: p.brkSet ? p.breakBefore : undefined, ch: p.ch })); } catch (e) {} };
+const saveSettings = () => { try { localStorage.setItem('yev1:settings', JSON.stringify({ title: S.title, family: S.family, closing: S.closing, opening: S.opening, memo: S.memo, tt: S.titleTouched })); } catch (e) {} };
+try {
+  const s = JSON.parse(localStorage.getItem('yev1:settings') || '{}');
+  S.title = s.title || ''; S.family = s.family || ''; S.closing = s.closing || ''; S.opening = s.opening || ''; S.memo = s.memo || ''; S.titleTouched = !!s.tt;
+} catch (e) {}
+$('fTitle').value = S.title; $('fFamily').value = S.family; $('fClosing').value = S.closing; $('fOpening').value = S.opening; $('memo').value = S.memo;
+
+// ---------- 사진 ----------
+async function loadPhoto(file) {
+  let bmp;
+  try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { return null; }
+  const ow = bmp.width, oh = bmp.height, sc = Math.min(1, 1920 / Math.max(ow, oh));
+  const c = document.createElement('canvas'); c.width = Math.round(ow * sc); c.height = Math.round(oh * sc);
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+  const ts = 300 / Math.max(c.width, c.height), t = document.createElement('canvas');
+  t.width = Math.round(c.width * ts); t.height = Math.round(c.height * ts);
+  t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
+  const date = (await exifDate(file)) || new Date(file.lastModified || Date.now());
+  const p = { id: 'p' + ++seq, name: file.name, size: file.size, img: c, w: c.width, h: c.height, ow, oh, date, thumb: t.toDataURL('image/jpeg', 0.72), caption: '', star: false, after: '', breakBefore: false, brkSet: false, ch: null };
+  try {
+    const s = JSON.parse(localStorage.getItem(pkey(p)) || 'null');
+    if (s) { p.caption = s.c || ''; p.star = !!s.s; p.after = s.a || ''; p.ch = s.ch || null; if (s.b !== undefined) { p.brkSet = true; p.breakBefore = !!s.b; } }
+  } catch (e) {}
+  return p;
+}
+async function addFiles(files) {
+  const list = [...files].filter((f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic)$/i.test(f.name));
+  const skippedType = files.length - list.length;
+  let bad = 0, done = 0;
+  for (const f of list) {
+    if (S.photos.some((p) => p.name === f.name && p.size === f.size)) { done++; continue; }
+    const p = await loadPhoto(f);
+    if (p) S.photos.push(p); else bad++;
+    $('loadInfo').textContent = `불러오는 중… ${++done}/${list.length}`;
+  }
+  S.photos.sort((a, b) => a.date - b.date || a.name.localeCompare(b.name));
+  autoBreaks(S.photos);
+  if (!S.titleTouched && S.photos.length) {
+    const cnt = {}; S.photos.forEach((p) => { const y = p.date.getFullYear(); cnt[y] = (cnt[y] || 0) + 1; });
+    S.title = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0][0]; $('fTitle').value = S.title;
+  }
+  const notes = [`사진 ${S.photos.length}장`];
+  if (bad) notes.push(`열 수 없는 파일 ${bad}개(아이폰 HEIC 원본은 JPG로 바꿔서 넣어 주세요)`);
+  if (skippedType) notes.push(`사진이 아닌 파일 ${skippedType}개는 건너뜀(동영상은 아직 지원하지 않아요)`);
+  $('loadInfo').textContent = notes.join(' · ');
+  renderList(); build();
+}
+$('pick').onclick = () => $('files').click();
+$('files').onchange = (e) => { addFiles(e.target.files); e.target.value = ''; };
+const drop = $('drop');
+addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+addEventListener('dragleave', () => drop.classList.remove('over'));
+addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files); });
+
+// ---------- 문구 편집 목록 ----------
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function renderList() {
+  const el = $('list');
+  if (!S.photos.length) { el.innerHTML = '<p class="hint" style="margin-top:14px">아직 사진이 없습니다.</p>'; return; }
+  const chs = chaptersOf(S.photos);
+  let n = 0, html = '';
+  chs.forEach((ch, ci) => {
+    const info = chapterInfo(ch), m = ch.first.ch || {};
+    html += `<div class="chap" data-id="${ch.first.id}">
+      <div class="top"><span>챕터 ${ci + 1} · <em>${info.dateText}</em> · ${ch.photos.length}장</span>${ci ? '<button class="small" data-act="merge">앞 챕터와 합치기</button>' : ''}</div>
+      <div class="g">
+        <div><label>챕터 제목 (예: ITALIA)</label><input type="text" data-f="title" value="${esc(m.title)}" placeholder="${info.autoTitle}"></div>
+        <div><label>작은 글씨</label><input type="text" data-f="sub" value="${esc(m.sub)}" placeholder="${info.dateText}"></div>
+        <div><label>묶음 사진에 붙일 한 줄 (선택)</label><input type="text" data-f="burstLine" value="${esc(m.burstLine)}" placeholder="예: 그림 아니고, *실제*."></div>
+      </div></div><div class="grid">`;
+    ch.photos.forEach((p, k) => {
+      n++;
+      html += `<div class="ph${p.star ? ' star' : ''}" data-id="${p.id}">
+        <div class="thumb"><img src="${p.thumb}" alt=""><span class="num">${n}</span>
+          <div class="acts"><button class="st" data-act="star" title="주인공 사진">★</button><button data-act="del" title="빼기">✕</button></div></div>
+        <input type="text" data-f="caption" value="${esc(p.caption)}" placeholder="문구 (비우면 묶음으로)">
+        <input type="text" data-f="after" value="${esc(p.after)}" placeholder="글자만: 수영./낮잠./반복." ${p.after ? '' : 'hidden'}>
+        <div class="tools">${k ? '<button class="ghost small" data-act="brk">여기서 새 챕터</button>' : ''}<button class="ghost small" data-act="aft">+ 글자 장면</button></div>
+      </div>`;
+    });
+    html += '</div>';
+  });
+  el.innerHTML = html;
+}
+const byId = (id) => S.photos.find((p) => p.id === id);
+let buildTimer = 0;
+const buildSoon = () => { clearTimeout(buildTimer); buildTimer = setTimeout(build, 500); };
+$('list').addEventListener('input', (e) => {
+  const f = e.target.dataset.f; if (!f) return;
+  const box = e.target.closest('[data-id]'), p = byId(box.dataset.id);
+  if (box.classList.contains('chap')) { p.ch = p.ch || {}; p.ch[f] = e.target.value; } else p[f] = e.target.value;
+  savePhoto(p); buildSoon();
+});
+$('list').addEventListener('click', (e) => {
+  const act = e.target.dataset.act; if (!act) return;
+  const box = e.target.closest('[data-id]'), p = byId(box.dataset.id);
+  if (act === 'star') { p.star = !p.star; box.classList.toggle('star', p.star); savePhoto(p); buildSoon(); return; }
+  if (act === 'aft') { const i = box.querySelector('[data-f=after]'); i.hidden = false; i.focus(); return; }
+  if (act === 'del') { S.photos = S.photos.filter((x) => x !== p); if (S.photos[0]) S.photos[0].breakBefore = true; }
+  if (act === 'brk') { p.breakBefore = true; p.brkSet = true; savePhoto(p); }
+  if (act === 'merge') { p.breakBefore = false; p.brkSet = true; p.ch = null; savePhoto(p); }
+  renderList(); build();
+});
+for (const [id, key] of [['fTitle', 'title'], ['fFamily', 'family'], ['fClosing', 'closing'], ['fOpening', 'opening'], ['memo', 'memo']]) {
+  $(id).addEventListener('input', (e) => { S[key] = e.target.value; if (key === 'title') S.titleTouched = true; saveSettings(); buildSoon(); });
+}
+
+// ---------- 음악 ----------
+async function setMusic(file) {
+  $('musicInfo').textContent = '박자를 분석하는 중…';
+  try {
+    const ab = await decodeAudio(await file.arrayBuffer());
+    const bd = await analyzeBeats(ab);
+    if (S.music?.url) URL.revokeObjectURL(S.music.url);
+    S.music = { name: file.name, audioBuffer: ab, bd, url: URL.createObjectURL(file) };
+    au.src = S.music.url;
+    const d = ab.duration;
+    $('musicInfo').textContent = `${file.name} · ${Math.floor(d / 60)}분 ${Math.round(d % 60)}초 · 약 ${Math.round(bd.bpm)}bpm`;
+  } catch (e) {
+    S.music = null; $('musicInfo').textContent = '이 음악 파일은 열 수 없어요. mp3나 m4a로 다시 시도해 주세요.';
+  }
+  build();
+}
+$('pickMusic').onclick = () => $('music').click();
+$('music').onchange = (e) => { if (e.target.files[0]) setMusic(e.target.files[0]); e.target.value = ''; };
+
+// ---------- 미리보기 ----------
+const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+let lastResult = null;
+async function build() {
+  if (busy) return;
+  stop();
+  if (!S.photos.length) { eng = null; $('play').disabled = $('save').disabled = true; ctx.clearRect(0, 0, cv.width, cv.height); $('stat').textContent = ''; $('warn').textContent = ''; return; }
+  await fontsReady;
+  const r = direct(S, S.music?.bd || null);
+  lastResult = r;
+  const images = {}; S.photos.forEach((p) => (images[p.id] = p.img));
+  eng = new Engine(r.script, r.bd, images);
+  window.eng = eng;
+  tNow = Math.min(tNow, eng.dur - 0.01);
+  draw(tNow);
+  $('play').disabled = false; $('save').disabled = false;
+  const w = [...r.warnings];
+  if (r.stats.endEarly && S.music) w.push('사진 수에 비해 음악이 길어서, 영상은 음악 중간에 서서히 끝납니다.');
+  if (!canExport()) w.push('이 브라우저에서는 영상 저장이 안 될 수 있어요. 컴퓨터의 크롬이나 엣지를 권합니다.');
+  $('warn').innerHTML = w.map(esc).join('<br>');
+}
+function draw(t) {
+  if (!eng) return;
+  eng.render(ctx, t);
+  $('stat').textContent = `${fmt(t)} / ${fmt(eng.dur)} · 장면 ${eng.scenes.length - 1}개`;
+  $('seek').value = (t / eng.dur) * 1000;
+}
+function stop() { playing = false; au.pause(); $('play').textContent = '재생'; }
+function play() {
+  if (!eng) return;
+  if (tNow >= eng.dur - 0.05) tNow = 0;
+  playing = true; $('play').textContent = '멈춤';
+  if (S.music) { au.currentTime = tNow; au.volume = 1; au.play(); } else clock0 = performance.now() - tNow * 1000;
+}
+function loop() {
+  if (playing && eng) {
+    tNow = S.music ? au.currentTime : (performance.now() - clock0) / 1000;
+    const fade = eng.script.fade || 0;
+    if (S.music && fade) au.volume = Math.max(0, Math.min(1, (eng.dur - tNow) / fade));
+    if (tNow >= eng.dur - 0.02) { tNow = eng.dur - 0.02; draw(tNow); stop(); } else draw(tNow);
+  }
+  requestAnimationFrame(loop);
+}
+loop();
+$('play').onclick = () => (playing ? stop() : play());
+$('seek').oninput = () => { if (!eng) return; tNow = ($('seek').value / 1000) * eng.dur; if (S.music) au.currentTime = tNow; else clock0 = performance.now() - tNow * 1000; draw(tNow); };
+
+// ---------- 저장 ----------
+$('save').onclick = async () => {
+  if (!eng || busy) return;
+  stop(); busy = true;
+  $('save').disabled = $('play').disabled = true; $('prog').hidden = false;
+  try {
+    const r = await exportVideo(eng, S.music?.audioBuffer || null, {}, (p) => { $('prog').value = p; $('stat').textContent = `영상 만드는 중 ${Math.round(p * 100)}%`; });
+    const name = `${(S.title || '연말').replace(/[\\/:*?"<>|]/g, '')}_연말영상.mp4`;
+    window.lastExport = { size: r.blob.size, hasAudio: r.hasAudio, name };
+    if (window.__saveTo) await fetch(window.__saveTo + encodeURIComponent(name), { method: 'POST', body: r.blob });
+    else { const a = document.createElement('a'); a.href = URL.createObjectURL(r.blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+    $('stat').textContent = `저장했어요: ${name} (${(r.blob.size / 1e6).toFixed(0)}MB)`;
+    if (r.audioWanted && !r.hasAudio) $('warn').innerHTML += '<br>이 브라우저는 소리 넣기를 지원하지 않아 소리 없는 영상으로 저장됐어요. 크롬에서 다시 시도해 주세요.';
+  } catch (e) {
+    window.lastExport = { error: String(e.message || e) };
+    $('stat').textContent = '저장하지 못했어요: ' + (e.message || e);
+  }
+  busy = false; $('prog').hidden = true; $('save').disabled = $('play').disabled = false;
+};
+
+// ---------- AI 문구 도우미 ----------
+let sheetUrls = [];
+function makeSheets() {
+  const COLS = 4, ROWS = 3, CW = 400, CH = 300, LB = 34, per = COLS * ROWS, out = [];
+  for (let s = 0; s < S.photos.length; s += per) {
+    const c = document.createElement('canvas'); c.width = COLS * CW; c.height = ROWS * (CH + LB);
+    const x = c.getContext('2d'); x.fillStyle = '#141414'; x.fillRect(0, 0, c.width, c.height);
+    S.photos.slice(s, s + per).forEach((p, k) => {
+      const cx = (k % COLS) * CW, cy = Math.floor(k / COLS) * (CH + LB);
+      const sc = Math.min((CW - 8) / p.w, (CH - 8) / p.h), w = p.w * sc, h = p.h * sc;
+      x.drawImage(p.img, cx + (CW - w) / 2, cy + LB + (CH - h) / 2, w, h);
+      x.fillStyle = '#FFC914'; x.font = '900 24px Pretendard, sans-serif';
+      const d = p.date; x.fillText(`${s + k + 1}`, cx + 8, cy + 26);
+      x.fillStyle = '#B9B4A8'; x.font = '500 18px Pretendard, sans-serif';
+      x.fillText(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, cx + 70, cy + 25);
+    });
+    out.push(c.toDataURL('image/jpeg', 0.82));
+  }
+  return out;
+}
+function buildPrompt() {
+  const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const list = S.photos.map((p, i) => `${i + 1} · ${ymd(p.date)} · ${p.h > p.w ? '세로' : '가로'}`).join('\n');
+  return `당신은 가족 연말 영상의 카피라이터입니다. 첨부한 사진 시트(사진마다 노란 번호가 붙어 있습니다)를 한 장씩 보고, 애플 광고 같은 타이포그래피 영상에 들어갈 문구를 써 주세요.
+
+[가족 소개와 올해 있었던 일]
+${S.memo.trim() || '(적지 않음)'}
+
+[사진 목록] 번호 · 촬영일 · 방향
+${list}
+
+[규칙]
+- 사진을 날짜와 내용에 따라 챕터(여행, 행사, 계절 등)로 묶습니다. 챕터는 3~10개.
+- 챕터마다 title(화면에 아주 크게 나오는 짧은 말. 예: "ITALIA", "캠핑", "통영")과 sub(작은 글씨. 날짜나 한마디)를 정합니다.
+- 인상적인 사진에는 caption을 씁니다. 두 줄, 줄마다 10자 안팎, 줄 구분은 " / ". 가장 중요한 낱말 하나를 *별표*로 감쌉니다. 예: "양 보러 갔는데 / *타조*가 있었다."
+- 사진에 실제로 보이는 것, 그리고 위 소개에 적힌 사실만 씁니다. 짧고 단정한 문장, 마침표로 끝내기. 따뜻하고 약간의 유머. 같은 표현 반복 금지. 이모지·해시태그 금지.
+- caption이 없는 사진은 여러 장이 한 묶음으로 빠르게 지나갑니다. 전체 사진의 40~60%에만 caption을 쓰세요.
+- 챕터의 묶음 사진에 붙일 한 줄은 burstLine에 씁니다(선택).
+- 사진 없이 글자만 나오는 장면을 넣고 싶으면, 그 앞에 올 사진의 after에 "덩어리/덩어리/덩어리" 형식으로 씁니다(박자마다 한 덩어리씩 바뀜, 최대 4덩어리, 덩어리마다 6자 이내). 사진은 없지만 소개에 적힌 일화를 넣을 때 좋습니다. 예: "수영./낮잠./*수박*./반복."
+- opening은 영상 맨 앞에 박자마다 한 덩어리씩 나오는 여는 말입니다. 이 가족의 올해를 한마디로. 3덩어리, 덩어리마다 5자 이내, "/"로 구분, 한 낱말만 *별표*.
+- 가장 좋은 사진 12~16장에는 "star": true 를 붙입니다(마지막 회상 장면에 쓰입니다).
+
+[출력] 아래 형식의 JSON만 출력하세요. 설명이나 다른 말은 쓰지 마세요.
+{"title":"${S.title || '2026'}","opening":"전부/우리의/*한 해*.","closing":"새해 복 많이 받으세요.","chapters":[{"start":1,"title":"입학","sub":"3월","burstLine":"","photos":{"1":{"caption":"하늘이, / *초등학생* 되다.","star":true,"after":""}}}]}
+- start는 그 챕터가 시작되는 사진 번호(첫 챕터는 1), photos의 키는 사진 번호입니다. caption을 쓰지 않는 사진은 photos에 넣지 않아도 됩니다.`;
+}
+$('aiOpen').onclick = () => {
+  if (!S.photos.length) { alert('먼저 사진을 넣어 주세요.'); return; }
+  sheetUrls = makeSheets();
+  $('sheets').innerHTML = sheetUrls.map((u, i) => `<a href="${u}" download="사진시트_${i + 1}.jpg"><img src="${u}" alt="">시트 ${i + 1} 저장</a>`).join('');
+  $('sheetInfo').textContent = `시트 ${sheetUrls.length}장`;
+  $('copied').textContent = ''; $('aiMsg').textContent = '';
+  $('ai').showModal();
+};
+$('aiClose').onclick = () => $('ai').close();
+$('sheetAll').onclick = async () => { for (const a of $('sheets').querySelectorAll('a')) { a.click(); await new Promise((r) => setTimeout(r, 350)); } };
+$('copyPrompt').onclick = async () => {
+  const text = buildPrompt();
+  try { await navigator.clipboard.writeText(text); $('copied').textContent = '복사했어요'; }
+  catch (e) { $('aiReply').value = text; $('copied').textContent = '자동 복사가 안 돼서 아래 칸에 넣었어요. 직접 복사해 주세요.'; }
+};
+function applyAI(text) {
+  const a = text.indexOf('{'), b = text.lastIndexOf('}');
+  if (a < 0 || b <= a) throw new Error('JSON을 찾지 못했어요.');
+  const j = JSON.parse(text.slice(a, b + 1));
+  const ps = S.photos;
+  let caps = 0;
+  if (j.title) { S.title = String(j.title); S.titleTouched = true; $('fTitle').value = S.title; }
+  if (j.opening) { S.opening = String(j.opening); $('fOpening').value = S.opening; }
+  if (j.closing && !S.closing) { S.closing = String(j.closing); $('fClosing').value = S.closing; }
+  if (Array.isArray(j.chapters) && j.chapters.length) {
+    ps.forEach((p, i) => { p.breakBefore = i === 0; p.brkSet = true; p.ch = null; });
+    for (const c of j.chapters) {
+      const st = ps[(c.start | 0) - 1];
+      if (st) { st.breakBefore = true; st.ch = { title: c.title || '', sub: c.sub || '', burstLine: c.burstLine || '' }; }
+      for (const [n, v] of Object.entries(c.photos || {})) {
+        const p = ps[+n - 1]; if (!p) continue;
+        if (typeof v === 'string') { p.caption = v; caps++; continue; }
+        if (v.caption != null) { p.caption = String(v.caption); if (p.caption) caps++; }
+        if (v.star != null) p.star = !!v.star;
+        if (v.after != null) p.after = String(v.after);
+      }
+    }
+    if (ps[0]) ps[0].breakBefore = true;
+  }
+  ps.forEach(savePhoto); saveSettings();
+  return { chapters: j.chapters?.length || 0, caps };
+}
+$('aiApply').onclick = () => {
+  try {
+    const r = applyAI($('aiReply').value);
+    renderList(); build();
+    $('aiMsg').textContent = `적용했어요: 챕터 ${r.chapters}개, 문구 ${r.caps}개. 창을 닫고 미리보기를 확인하세요.`;
+  } catch (e) { $('aiMsg').textContent = '읽지 못했어요. AI의 답 전체를 그대로 붙여넣었는지 확인해 주세요. (' + e.message + ')'; }
+};
+
+// 개발·시험용
+window.__dev = {
+  S, build, applyAI, buildPrompt, makeSheets,
+  async addFromUrls(urls) { const fs = []; for (const u of urls) { const b = await (await fetch(u)).blob(); fs.push(new File([b], decodeURIComponent(u.split('/').pop()), { type: b.type || 'image/jpeg' })); } await addFiles(fs); },
+  async musicFromUrl(u) { const b = await (await fetch(u)).blob(); await setMusic(new File([b], decodeURIComponent(u.split('/').pop()), { type: b.type })); },
+};
+</script>
+</body>
+</html>
