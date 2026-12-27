@@ -1,11 +1,8 @@
 // 자동 문구: 촬영 날짜·시각·요일·계절만 보고 챕터 제목과 문구를 붙인다.
 // 사진 내용은 보지 않으므로, 틀릴 수 있는 말(장소, 표정, 한 일)은 쓰지 않는다.
-import { chaptersOf, chapterInfo } from './director.js';
+import { chaptersOf, chapterInfo, DAY, WD, seasonOf, day0 } from './chapters.js';
+import { mapStory } from './story.js';
 
-const DAY = 86400000;
-const WD = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
-const seasonOf = (m) => (m >= 3 && m <= 5 ? '봄' : m >= 6 && m <= 8 ? '여름' : m >= 9 && m <= 11 ? '가을' : '겨울');
-const day0 = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 const h12 = (h) => (h % 12 === 0 ? 12 : h % 12);
 
 function timeLines(d) {
@@ -35,19 +32,19 @@ const GENERIC = [
   '이대로 / *멈췄으면*.', '눈에 / *담았다*.', '*찰칵*.',
 ];
 
-export function autoCopy(photos) {
+export function autoCopy(photos, storyText = '') {
   for (const p of photos) {
     if (p.capAuto) { p.caption = ''; p.capAuto = false; }
     if (p.ch && p.ch.auto) p.ch = null;
   }
   if (!photos.length) return;
-  const chs = chaptersOf(photos), used = new Map();
+  const chs = chaptersOf(photos), used = new Map(), story = mapStory(photos, storyText);
   const count = (l) => used.get(l.replace(/\d+시/g, '#시')) || 0;
   const mark = (l) => used.set(l.replace(/\d+시/g, '#시'), count(l) + 1);
   const least = (lines) => lines.reduce((b, l) => (count(l) < count(b) ? l : b), lines[0]);
   let prevSeason = null, prevMonth = 0, turn = 0;
   const firstP = photos[0], lastP = photos[photos.length - 1];
-  chs.forEach((ch) => {
+  chs.forEach((ch, ci) => {
     const ps = ch.photos, n = ps.length, a = ps[0].date, b = ps[n - 1].date;
     const days = Math.round((day0(b) - day0(a)) / DAY) + 1, m = a.getMonth() + 1, season = seasonOf(m);
     const trip = days >= 3 && days <= 21 && n >= 8;
@@ -58,6 +55,7 @@ export function autoCopy(photos) {
       else if (season !== prevSeason && n >= 4) { title = season; sub = days === 1 ? info.dateText : `${m}월`; }
       else if (m !== prevMonth) { title = `${m}월`; sub = days === 1 ? `${a.getDate()}일 ${WD[a.getDay()]}` : info.dateText; }
       else { title = `${m}월 ${a.getDate()}일`; sub = days === 1 ? WD[a.getDay()] : `${b.getMonth() + 1}월 ${b.getDate()}일까지`; }
+      if (story[ci] && story[ci].title) { title = story[ci].title; sub = info.dateText; } // 올해 이야기에 적힌 제목이 우선
       ch.first.ch = { title, sub, burstLine: '', auto: true };
     }
     prevSeason = season; prevMonth = m;
