@@ -67,51 +67,74 @@ const once = (el, ev, ms) => new Promise((res, rej) => {
   el.addEventListener(ev, () => { clearTimeout(t); res(); }, { once: true });
   el.addEventListener('error', () => { clearTimeout(t); rej(new Error('video error')); }, { once: true });
 });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// 움직이는 장면으로 쓸 수 있는 프레임 수의 한도(넘으면 영상은 한 장면만 쓴다). 휴대폰 메모리를 지킨다.
+let clipBudget = MOBILE ? 420 : 1200;
 
-// 영상에서 몇 초 분량의 프레임을 뽑아 움직이는 카드로 쓴다
+// 영상에서 몇 초 분량의 프레임을 뽑아 움직이는 장면으로 쓴다.
+// 반환: 성공하면 재료, 못 열면 { fail: 이유 }
 export async function loadClip(file) {
   const url = URL.createObjectURL(file), v = document.createElement('video');
-  v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.src = url;
-  const done = () => { v.pause(); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); };
+  v.muted = true; v.defaultMuted = true; v.playsInline = true; v.preload = 'auto';
+  v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+  // 아이폰은 화면에 붙어 있지 않은 영상의 그림을 내주지 않는 경우가 있어, 보이지 않게 붙여 둔다
+  v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1';
+  document.body.appendChild(v);
+  v.src = url;
+  const done = () => { try { v.pause(); } catch (e) {} v.removeAttribute('src'); try { v.load(); } catch (e) {} v.remove(); URL.revokeObjectURL(url); };
   try {
-    await once(v, 'loadeddata', 10000);
+    // 아이폰은 재생을 시작해야 첫 그림을 읽으므로, 길이·크기 정보만 기다린다
+    if (v.readyState < 1) await once(v, 'loadedmetadata', 15000);
     const ow = v.videoWidth, oh = v.videoHeight, dur = isFinite(v.duration) ? v.duration : 0;
-    if (!ow || !oh) { done(); return null; }
+    if (!ow || !oh) { done(); return { fail: 'codec' }; } // 소리만 열리는 경우: 이 브라우저가 못 푸는 영상 형식
     const sc = Math.min(1, CLIP_MAX / Math.max(ow, oh));
     const c = document.createElement('canvas'); c.width = Math.round(ow * sc); c.height = Math.round(oh * sc);
     const x = c.getContext('2d');
-    const start = dur > 8 ? Math.min(dur * 0.15, 2) : 0, span = Math.max(0.2, Math.min(CLIP_SEC, dur - start - 0.05));
-    if (start > 0) { v.currentTime = start; await once(v, 'seeked', 5000).catch(() => {}); }
-    const blobs = [];
+    const want = clipBudget > 0 ? CLIP_SEC : 0;
+    const start = dur > 8 ? Math.min(dur * 0.15, 2) : 0, span = Math.max(0.2, Math.min(want || 0.2, dur - start - 0.05));
+    const blobs = [], times = [];
     let lastT = -1, thumb = null;
-    const grab = (mt) => {
-      if (mt - lastT < 1 / CLIP_FPS - 0.004) return;
-      lastT = mt; x.drawImage(v, 0, 0, c.width, c.height);
-      if (!thumb) thumb = thumbOf(c, c.width, c.height);
-      blobs.push(toBlob(c, 0.8));
-    };
-    await new Promise((res) => {
-      const end = () => res(), limit = setTimeout(end, span * 1000 + 3500);
-      const over = () => v.ended || v.currentTime >= start + span;
-      v.addEventListener('ended', end, { once: true });
-      if (v.requestVideoFrameCallback) {
-        const cb = (now, meta) => { grab(meta.mediaTime); if (over()) { clearTimeout(limit); end(); } else v.requestVideoFrameCallback(cb); };
-        v.requestVideoFrameCallback(cb);
-      } else {
-        const iv = setInterval(() => { if (v.readyState >= 2) grab(v.currentTime); if (over()) { clearInterval(iv); clearTimeout(limit); end(); } }, 1000 / CLIP_FPS / 2);
-        setTimeout(() => clearInterval(iv), span * 1000 + 3600);
-      }
-      v.play().catch(end);
-    });
-    v.pause();
-    if (!blobs.length) { // 재생이 막힌 경우: 한 장만이라도 쓴다
-      x.drawImage(v, 0, 0, c.width, c.height); thumb = thumbOf(c, c.width, c.height); blobs.push(toBlob(c, 0.85));
+    const shot = (q = 0.8) => { x.drawImage(v, 0, 0, c.width, c.height); if (!thumb) thumb = thumbOf(c, c.width, c.height); blobs.push(toBlob(c, q)); };
+    // 기기가 느려 몇 장을 놓쳐도 제 속도로 보이도록, 장마다 영상 속 시각을 함께 적어 둔다
+    const grab = (mt) => { if (mt < start - 0.05 || mt - lastT < 1 / CLIP_FPS - 0.004) return; lastT = mt; times.push(mt); shot(); };
+    let played = false;
+    try { await Promise.race([v.play(), sleep(4000).then(() => { throw new Error('play timeout'); })]); played = true; } catch (e) { /* 자동 재생이 막힌 기기: 아래에서 한 칸씩 넘겨 가며 뽑는다 */ }
+    if (played && start > 0) { v.currentTime = start; await once(v, 'seeked', 5000).catch(() => {}); }
+    if (played && want) {
+      await new Promise((res) => {
+        const end = () => res(), limit = setTimeout(end, span * 1000 + 4000);
+        const over = () => v.ended || v.currentTime >= start + span;
+        v.addEventListener('ended', end, { once: true });
+        if (v.requestVideoFrameCallback) {
+          const cb = (now, meta) => { grab(meta.mediaTime); if (over()) { clearTimeout(limit); end(); } else v.requestVideoFrameCallback(cb); };
+          v.requestVideoFrameCallback(cb);
+        } else {
+          const iv = setInterval(() => { if (v.readyState >= 2) grab(v.currentTime); if (over()) { clearInterval(iv); clearTimeout(limit); end(); } }, 1000 / CLIP_FPS / 2);
+          setTimeout(() => clearInterval(iv), span * 1000 + 4100);
+        }
+      });
+      v.pause();
     }
-    const frames = [];
-    for (const b of await Promise.all(blobs)) if (b) frames.push(await imgFrom(b));
+    try { v.pause(); } catch (e) {}
+    if (blobs.length < Math.max(2, want * CLIP_FPS * 0.3)) {
+      // 재생으로 못 뽑았거나 너무 적게 뽑혔으면 시각을 조금씩 옮겨 가며 한 장씩 뽑는다(느리지만 대부분의 기기에서 된다)
+      blobs.length = 0; times.length = 0; thumb = null;
+      const n = want ? Math.max(1, Math.min(24, Math.floor(span * 8))) : 1;
+      for (let i = 0; i < n; i++) {
+        v.currentTime = Math.min(Math.max(0, dur - 0.05), start + i / 8 + 0.01);
+        await once(v, 'seeked', 2500).catch(() => {});
+        if (v.readyState < 2 && i === 0) await sleep(400);
+        if (v.readyState >= 2) { times.push(v.currentTime); shot(0.82); }
+        if (i === 0 && !blobs.length) break;
+      }
+    }
+    const frames = [], ft = [];
+    for (const [i, b] of (await Promise.all(blobs)).entries()) if (b) { frames.push(await imgFrom(b)); ft.push(Math.max(0, times[i] - times[0])); }
     const w = c.width, h = c.height; c.width = c.height = 0; done();
-    if (!frames.length) return null;
+    if (!frames.length) return { fail: 'frame' };
+    clipBudget -= frames.length;
     const vd = await videoDate(file);
-    return { img: { frames, fps: CLIP_FPS, width: w, height: h }, w, h, ow, oh, thumb, date: vd || new Date(file.lastModified || Date.now()), exif: !!vd, clip: frames.length > 1 };
-  } catch (e) { done(); return null; }
+    const len = frames.length > 1 ? ft[ft.length - 1] + 1 / CLIP_FPS : 0;
+    return { img: { frames, times: ft, len, fps: CLIP_FPS, width: w, height: h }, w, h, ow, oh, thumb, date: vd || new Date(file.lastModified || Date.now()), exif: !!vd, clip: frames.length > 1, video: true, sec: dur };
+  } catch (e) { done(); return { fail: 'open' }; }
 }

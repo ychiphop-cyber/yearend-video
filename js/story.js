@@ -1,5 +1,5 @@
-// 설명란에 쓴 '올해 이야기'를 읽어, 어느 챕터에 어떤 글자 장면을 넣을지 정한다.
-// 쓴 말을 그대로 쓰고(지어내지 않음), 달·계절이 적혀 있으면 그때 사진 옆에 붙인다.
+// 설명란에 적어 둔 '올해 있었던 일'을 읽어, 어느 챕터의 참고로 쓸지 정한다.
+// 문장을 그대로 화면에 옮기지 않는다. 제목이 될 낱말, 나열, 숫자만 골라 쓰고(지어내지 않음), 달·계절이 적혀 있으면 그때 사진에 붙인다.
 import { chaptersOf } from './chapters.js';
 
 const SEASON = { 봄: [3, 4, 5], 여름: [6, 7, 8], 가을: [9, 10, 11], 겨울: [12, 1, 2] };
@@ -75,7 +75,24 @@ export function mapStory(photos, text) {
     if (e.title && !res[ci].title) res[ci].title = e.title;
     res[ci].sentences.push(...e.sentences);
   });
+  res.forEach((r) => r && Object.assign(r, storyRef(r.sentences)));
   return res;
+}
+
+// 적어 둔 문장을 그대로 옮기지 않고, 영상에 쓸 낱말만 고른다:
+// 나열(성산, 우도, 한라산) · 숫자(10km, 8살, 1등) · 누구와 함께 · 제목 아래 작은 글씨로 쓸 짧은 한 줄
+export function storyRef(sentences) {
+  const out = { cap: null, lists: [], nums: [], withWho: null };
+  for (const sen of sentences) {
+    const items = sen.split(/\s*[,·、/]\s*/).map((x) => x.trim()).filter(Boolean);
+    if (items.length >= 3 && items.length <= 8 && items.every((x) => len(x) <= 7)) { out.lists.push(items); continue; }
+    let m;
+    if ((m = /(\d{1,3})\s?(km|킬로미터|킬로|살|주년)/i.exec(sen))) out.nums.push({ n: +m[1], unit: /^k|킬로/i.test(m[2]) ? 'km' : m[2], count: true });
+    else if ((m = /(\d{1,3})\s?(등|학년|kg|번째|권|개국)/.exec(sen))) out.nums.push({ n: +m[1], unit: m[2] });
+    if (!out.withWho && (m = /([가-힣A-Za-z][가-힣A-Za-z ,]{0,14}?)(와|과|랑|하고)\s?(?:함께|같이)/.exec(sen))) out.withWho = [m[1].trim() + m[2], '*함께*.'];
+    if (!out.cap && len(sen) >= 4 && len(sen) <= 22) out.cap = sen;
+  }
+  return out;
 }
 
 function accent(line) {

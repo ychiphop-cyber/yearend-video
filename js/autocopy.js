@@ -1,7 +1,8 @@
-// 자동 문구: 촬영 날짜·시각·요일·계절만 보고 챕터 제목과 문구를 붙인다.
-// 사진 내용은 보지 않으므로, 틀릴 수 있는 말(장소, 표정, 한 일)은 쓰지 않는다.
+// 자동 문구: 사진에서 읽은 내용(사람 수, 음식·바다·산 …)을 먼저 보고, 없으면 촬영 날짜·시각·요일·계절로 붙인다.
+// 사진만으로 알 수 없는 것(이름, 장소 이름, 사연)은 쓰지 않는다.
 import { chaptersOf, chapterInfo, DAY, WD, seasonOf, day0 } from './chapters.js';
 import { mapStory } from './story.js';
+import { lineFor, signal, kindOf, TITLES } from './copy.js';
 
 const h12 = (h) => (h % 12 === 0 ? 12 : h % 12);
 
@@ -43,6 +44,7 @@ export function autoCopy(photos, storyText = '') {
   const mark = (l) => used.set(l.replace(/\d+시/g, '#시'), count(l) + 1);
   const least = (lines) => lines.reduce((b, l) => (count(l) < count(b) ? l : b), lines[0]);
   let prevSeason = null, prevMonth = 0, turn = 0;
+  const titled = new Set(), usedLines = new Set();
   const firstP = photos[0], lastP = photos[photos.length - 1];
   chs.forEach((ch, ci) => {
     const ps = ch.photos, n = ps.length, a = ps[0].date, b = ps[n - 1].date;
@@ -55,15 +57,23 @@ export function autoCopy(photos, storyText = '') {
       else if (season !== prevSeason && n >= 4) { title = season; sub = days === 1 ? info.dateText : `${m}월`; }
       else if (m !== prevMonth) { title = `${m}월`; sub = days === 1 ? `${a.getDate()}일 ${WD[a.getDay()]}` : info.dateText; }
       else { title = `${m}월 ${a.getDate()}일`; sub = days === 1 ? WD[a.getDay()] : `${b.getMonth() + 1}월 ${b.getDate()}일까지`; }
-      if (story[ci] && story[ci].title) { title = story[ci].title; sub = info.dateText; } // 올해 이야기에 적힌 제목이 우선
+      // 챕터 사진의 절반 이상이 같은 갈래면 그 갈래를 제목으로 (바다, 캠핑, 눈 …)
+      const cnt = {}; ps.forEach((p) => { const sc = kindOf(p).scene; if (TITLES[sc]) cnt[sc] = (cnt[sc] || 0) + 1; });
+      const dom = Object.entries(cnt).sort((x, y) => y[1] - x[1])[0];
+      if (dom && n >= 3 && dom[1] >= n / 2 && !titled.has(dom[0])) { if (!trip) sub = info.dateText; title = TITLES[dom[0]]; titled.add(dom[0]); }
+      if (story[ci] && story[ci].title) { title = story[ci].title; sub = story[ci].cap || info.dateText; } // 적어 둔 일에 나온 낱말이 우선
       ch.first.ch = { title, sub, burstLine: '', auto: true };
     }
     prevSeason = season; prevMonth = m;
     const want = Math.max(1, Math.round(n / 4));
-    const seenDay = new Set();
+    const seenDay = new Set(), kinds = {};
     for (let k = 0; k < want; k++) {
-      const p = ps[Math.min(n - 1, Math.floor(((k + 0.5) * n) / want))];
-      if ((p.caption || '').trim() || p.capOff) continue;
+      // 고르게 나눈 자리 근처에서 내용이 가장 뚜렷한 사진을 고른다
+      const at = Math.min(n - 1, Math.floor(((k + 0.5) * n) / want));
+      const free = (q) => q && !q.clip && !(q.caption || '').trim() && !q.capOff;
+      let p = ps[at];
+      for (const q of [ps[at - 1], ps[at + 1]]) if (free(q) && (!free(p) || signal(q) > signal(p))) p = q;
+      if (!free(p)) continue;
       let line = null;
       if (p === firstP) line = '올해의 / *첫 장*.';
       else if (p === lastP && photos.length > 6) line = '올해의 / *마지막 장*.';
@@ -72,6 +82,11 @@ export function autoCopy(photos, storyText = '') {
         line = dn === 1 ? '*첫째 날*. / 일단 찍었다.' : dn === days ? '*마지막 날*. / 벌써.' : `*${dn}일째*. / ${['사진이 늘어난다.', '아직 한창.', '집 생각은 안 난다.', '시간이 빨리 간다.'][(dn - 2) % 4]}`;
       }
       seenDay.add(day0(p.date));
+      if (!line) {
+        // 사진에 찍힌 것에 맞는 문구(한 챕터에 같은 갈래는 두 번까지)
+        const kd = kindOf(p), kk = kd.scene || kd.who;
+        if (kk && (kinds[kk] || 0) < 2) { line = lineFor(p, usedLines, ci + k); if (line) kinds[kk] = (kinds[kk] || 0) + 1; }
+      }
       if (!line) {
         // 촬영 시각이 확실한 사진만 시각·요일 문구를 쓰고, 한 번 쓴 문구는 되도록 다시 쓰지 않는다
         const kinds = p.exif ? [timeLines(p.date), weekLines(p.date), monthLines(p.date)] : [monthLines(p.date)];

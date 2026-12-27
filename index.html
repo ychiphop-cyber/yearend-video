@@ -39,7 +39,8 @@
   #storyBox { text-align: left; margin-top: 16px; }
   #storyBox label { display: block; font-weight: 900; font-size: 16px; margin-bottom: 6px; }
   #storyBox label span { font-weight: 500; font-size: 13px; color: var(--muted); margin-left: 6px; }
-  #storyBox textarea { min-height: 150px; font-size: 15px; }
+  #storyBox textarea { min-height: 120px; font-size: 15px; }
+  #seenInfo { margin-top: 4px; font-size: 13px; color: var(--muted); }
   #loadInfo { margin-top: 12px; font-size: 14px; color: var(--muted); min-height: 20px; }
   body.has #start { padding: 14px 18px; }
   body.has #start p { display: none; }
@@ -97,11 +98,12 @@
     <button id="pick" class="big">사진·영상 고르기</button>
     <input id="files" type="file" accept="image/*,video/*" multiple hidden>
     <div id="loadInfo"></div>
+    <div id="seenInfo"></div>
     <div id="storyBox">
-      <label for="memo">올해 이야기 <span>쓴 말이 영상의 글자가 됩니다</span></label>
-      <textarea id="memo" placeholder="한 줄에 한 가지씩 짧게. 앞에 달이나 계절을 쓰면 그때 사진 옆에 들어갑니다.&#10;&#10;3월 첫째가 초등학교에 입학했다&#10;5월 할머니 할아버지와 제주 여행. 성산, 우도, 한라산&#10;여름엔 바다. 수영하고 낮잠 자고 수박 먹고&#10;가을 운동회에서 달리기 1등"></textarea>
+      <label for="memo">올해 있었던 일 <span>안 써도 됩니다 · 쓰면 참고합니다</span></label>
+      <textarea id="memo" placeholder="사진만 넣어도 사진을 보고 만들어집니다.&#10;적어 두면 장소·행사·숫자 같은 낱말을 골라 씁니다. 문장을 그대로 옮기지는 않습니다.&#10;&#10;3월 첫째가 초등학교에 입학했다&#10;5월 할머니 할아버지와 제주 여행. 성산, 우도, 한라산&#10;가을 마라톤 10km 완주"></textarea>
     </div>
-    <p>올해 사진과 영상을 한꺼번에 고르세요. 날짜순으로 엮고 글자와 음악까지 넣어 드립니다.<br>고른 사진과 영상은 이 기기 밖으로 나가지 않습니다.</p>
+    <p>올해 사진과 영상을 한꺼번에 고르세요. 사진을 살펴보고 날짜순으로 엮어, 글자와 음악까지 넣어 드립니다.<br>고른 사진과 영상은 이 기기 밖으로 나가지 않습니다.</p>
   </section>
 
   <section id="player">
@@ -143,7 +145,7 @@
     <section>
       <h2>문구</h2>
       <p class="hint">
-        문구는 자동으로 들어가 있습니다. 고치고 싶은 사진만 바꾸세요. 두 줄은 <b>/</b> 로 나누고, 강조할 단어는 <b>*별표*</b>로 감쌉니다. 예: <b>양 보러 갔는데 / *타조*가 있었다.</b><br>
+        문구는 사진에 찍힌 것(사람 수, 음식, 바다, 산 등)과 날짜를 보고 자동으로 넣었습니다. 틀리거나 고치고 싶은 사진만 바꾸세요. 두 줄은 <b>/</b> 로 나누고, 강조할 단어는 <b>*별표*</b>로 감쌉니다. 예: <b>양 보러 갔는데 / *타조*가 있었다.</b><br>
         문구를 비운 사진은 여러 장씩 묶여 빠르게 지나갑니다. ★ 사진은 크게, 그리고 마지막 회상 장면에 나옵니다.
       </p>
       <div class="row" style="margin-bottom:6px">
@@ -158,7 +160,7 @@
   <div class="in">
     <div class="row" style="justify-content:space-between"><h3 style="margin:0">AI에게 사진을 보여주고 다시 쓰기</h3><button class="ghost small" id="aiClose">닫기</button></div>
     <p class="hint" style="margin-top:8px">Claude나 ChatGPT 앱에 사진 시트와 요청문을 보내고, 받은 답을 여기에 붙여넣는 방식입니다.</p>
-    <p class="hint">맨 위 "올해 이야기"에 적은 내용이 요청문에 함께 들어갑니다.</p>
+    <p class="hint">맨 위 "올해 있었던 일"에 적은 내용이 요청문에 함께 들어갑니다.</p>
     <h3>① 사진 시트 저장</h3>
     <div class="row" style="margin-bottom:10px"><button id="sheetAll">시트 모두 저장</button><span id="sheetInfo" class="hint" style="margin:0"></span></div>
     <div id="sheets"></div>
@@ -178,6 +180,8 @@ import { decodeAudio, analyzeBeats } from './js/beats.js';
 import { loadPhoto, loadClip, isVideo, isImage, isMobile } from './js/media.js';
 import { defaultMusic, sectionsFor } from './js/music.js';
 import { exportVideo, canExport } from './js/exporter.js';
+import { initVision, look, visionOn } from './js/vision.js';
+import { kindOf } from './js/copy.js';
 
 const $ = (id) => document.getElementById(id);
 const S = { photos: [], title: '', family: '', closing: '', opening: '', memo: '', music: null, host: null, titleTouched: false };
@@ -222,14 +226,18 @@ $('fTitle').value = S.title; $('fFamily').value = S.family; $('fClosing').value 
 // ---------- 사진·영상 넣기 ----------
 async function addFiles(files) {
   const all = [...files], list = all.filter((f) => isImage(f) || isVideo(f));
-  let bad = 0, done = 0;
+  let bad = 0, badVideo = 0, done = 0;
   $('pick').disabled = true;
+  const seeing = initVision(); // 사진을 읽는 동안 인식 모델도 함께 불러온다
   for (const f of list) {
-    $('loadInfo').textContent = `불러오는 중… ${done + 1}/${list.length}`;
+    $('loadInfo').textContent = `${isVideo(f) ? '영상에서 장면을 뽑는 중' : '사진을 살펴보는 중'}… ${done + 1}/${list.length}`;
     done++;
     if (S.photos.some((p) => p.name === f.name && p.size === f.size)) continue;
     const m = isVideo(f) ? await loadClip(f) : await loadPhoto(f);
-    if (!m) { bad++; continue; }
+    if (!m || m.fail) { if (m && m.fail === 'codec') badVideo++; else bad++; continue; }
+    await seeing;
+    const st = m.img.frames ? m.img.frames[m.img.frames.length >> 1] : m.img;
+    try { m.seen = await look(st, m.w, m.h); } catch (e) { m.seen = null; }
     const p = { id: 'p' + ++seq, name: f.name, size: f.size, ...m, caption: '', capAuto: false, capOff: false, star: false, after: '', breakBefore: false, brkSet: false, ch: null };
     try {
       const s = JSON.parse(localStorage.getItem(pkey(p)) || 'null');
@@ -243,12 +251,22 @@ async function addFiles(files) {
     const cnt = {}; S.photos.forEach((p) => { const y = p.date.getFullYear(); cnt[y] = (cnt[y] || 0) + 1; });
     S.title = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0][0]; $('fTitle').value = S.title;
   }
-  const nv = S.photos.filter((p) => p.clip).length;
+  const nv = S.photos.filter((p) => p.video).length;
   const notes = [S.photos.length ? `사진 ${S.photos.length - nv}장${nv ? ` · 영상 ${nv}개` : ''}` : ''];
   if (bad) notes.push(`열 수 없는 파일 ${bad}개는 뺐어요`);
+  if (badVideo) notes.push(`이 브라우저가 못 여는 형식의 영상 ${badVideo}개는 뺐어요(아이폰 영상은 사파리에서 열면 됩니다)`);
   if (all.length - list.length) notes.push(`사진·영상이 아닌 파일 ${all.length - list.length}개는 건너뜀`);
   $('loadInfo').textContent = notes.filter(Boolean).join(' · ');
+  showSeen();
   await restructure();
+}
+// 사진에서 무엇을 읽었는지 한 줄로 알려 준다
+const KIND_KO = { one: '한 사람', two: '두 사람', group: '여럿이', food: '음식', cafe: '카페·디저트', sea: '바다', water: '물가', mountain: '산', snow: '눈', camp: '캠핑', city: '거리·건물', celebrate: '축하', pet: '반려동물', animal: '동물', plane: '비행기', play: '놀이', ride: '탈것', night: '밤', sky: '하늘', flower: '꽃', green: '초록' };
+function showSeen() {
+  const cnt = {};
+  S.photos.forEach((p) => { const k = kindOf(p); for (const x of [k.who, k.scene]) if (x) cnt[x] = (cnt[x] || 0) + 1; });
+  const top = Object.entries(cnt).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => `${KIND_KO[k] || k} ${n}`);
+  $('seenInfo').textContent = !S.photos.length ? '' : top.length ? `사진에서 읽은 것: ${top.join(' · ')}` : visionOn() ? '' : '사진 내용은 읽지 못해 날짜만 보고 만들었어요.';
 }
 function restructure() {
   autoBreaks(S.photos); autoCopy(S.photos, S.memo);
@@ -257,7 +275,7 @@ function restructure() {
   renderList();
   return build();
 }
-$('pick').onclick = () => $('files').click();
+$('pick').onclick = () => { initVision(); $('files').click(); };
 $('files').onchange = (e) => { const f = [...e.target.files]; e.target.value = ''; addFiles(f); };
 addEventListener('dragover', (e) => e.preventDefault());
 addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files); });
@@ -285,7 +303,7 @@ function renderList() {
     ch.photos.forEach((p, k) => {
       n++;
       html += `<div class="ph${p.star ? ' star' : ''}" data-id="${p.id}">
-        <div class="thumb"><img src="${p.thumb}" alt=""><span class="num">${n}${p.clip ? ' 영상' : ''}</span>
+        <div class="thumb"><img src="${p.thumb}" alt=""><span class="num">${n}${p.video ? ' 영상' : ''}</span>
           <div class="acts"><button class="st" data-act="star" title="주인공 사진">★</button><button data-act="del" title="빼기">✕</button></div></div>
         <input type="text" data-f="caption" value="${esc(p.caption)}" placeholder="문구 (비우면 묶음으로)">
         <input type="text" data-f="after" value="${esc(p.after)}" placeholder="글자만: 수영./낮잠./반복." ${p.after ? '' : 'hidden'}>
@@ -311,7 +329,7 @@ $('list').addEventListener('click', (e) => {
   const box = e.target.closest('[data-id]'), p = byId(box.dataset.id);
   if (act === 'star') { p.star = !p.star; box.classList.toggle('star', p.star); savePhoto(p); buildSoon(); return; }
   if (act === 'aft') { const i = box.querySelector('[data-f=after]'); i.hidden = false; i.focus(); return; }
-  if (act === 'del') S.photos = S.photos.filter((x) => x !== p);
+  if (act === 'del') { S.photos = S.photos.filter((x) => x !== p); showSeen(); }
   if (act === 'brk') { p.breakBefore = true; p.brkSet = true; savePhoto(p); }
   if (act === 'merge') { p.breakBefore = false; p.brkSet = true; p.ch = null; savePhoto(p); }
   restructure();
@@ -360,7 +378,7 @@ async function build() {
   draw(tNow);
   $('play').disabled = $('save').disabled = false; $('done').hidden = true;
   const d = music.audioBuffer.duration;
-  $('musicInfo').textContent = S.music ? `${music.name} · ${Math.floor(d / 60)}분 ${Math.round(d % 60)}초 · 약 ${Math.round(music.bd.bpm)}bpm` : music.builtin ? '기본 음악 (Auld Lang Syne 연주)' : '기본 음악';
+  $('musicInfo').textContent = S.music ? `${music.name} · ${Math.floor(d / 60)}분 ${Math.round(d % 60)}초 · 약 ${Math.round(music.bd.bpm)}bpm` : music.builtin ? '기본 연주 (Auld Lang Syne) · 가족용 주소로 열면 Pink Martini 곡이 기본으로 들어갑니다' : '기본 음악 · Auld Lang Syne (Pink Martini)';
   $('resetMusic').hidden = !S.music;
   const w = [...r.warnings];
   if (!canExport()) w.push('이 브라우저에서는 영상 저장이 안 될 수 있어요. 크롬이나 최신 사파리에서 열어 주세요.');
@@ -462,7 +480,7 @@ function makeSheets() {
 }
 function buildPrompt() {
   const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const list = S.photos.map((p, i) => `${i + 1} · ${ymd(p.date)} · ${p.h > p.w ? '세로' : '가로'}${p.clip ? ' · 영상' : ''}`).join('\n');
+  const list = S.photos.map((p, i) => `${i + 1} · ${ymd(p.date)} · ${p.h > p.w ? '세로' : '가로'}${p.video ? ' · 영상' : ''}`).join('\n');
   return `당신은 가족 연말 영상의 카피라이터입니다. 첨부한 사진 시트(사진마다 노란 번호가 붙어 있습니다)를 한 장씩 보고, 애플 광고 같은 타이포그래피 영상에 들어갈 문구를 써 주세요.
 
 [가족 소개와 올해 있었던 일]
@@ -535,7 +553,7 @@ $('aiApply').onclick = async () => {
 
 // 개발·시험용
 window.__dev = {
-  S, build, applyAI, buildPrompt, makeSheets, addFiles, defaultMusic,
+  S, build, applyAI, buildPrompt, makeSheets, addFiles, defaultMusic, kindOf, get cur() { return cur; },
   async addFromUrls(urls) { const fs = []; for (const u of urls) { const b = await (await fetch(u)).blob(); fs.push(new File([b], decodeURIComponent(u.split('/').pop()), { type: b.type || 'image/jpeg' })); } await addFiles(fs); },
   async musicFromUrl(u) { const b = await (await fetch(u)).blob(); await setMusic(new File([b], decodeURIComponent(u.split('/').pop()), { type: b.type })); },
 };
