@@ -8,7 +8,8 @@ const WEAK = { sky: 0.5, green: 0.5, night: 0.7 }; // 색만 보고 붙인 갈�
 // 사진 한 장의 갈래: { who: 'one'|'two'|'group'|null, scene: 갈래|null }
 export function kindOf(p) {
   const s = p.seen;
-  if (!s) return { who: null, scene: null };
+  // 사진에서 읽은 게 없으면, 그 묶음에 적어 둔 이야기에서 짐작한 분위기(p.hint)를 쓴다
+  if (!s) return p.hint ? { who: null, scene: p.hint, hinted: true } : { who: null, scene: null };
   const n = Math.max(s.faces || 0, s.people || 0);
   const who = n >= 3 ? 'group' : n === 2 ? 'two' : n === 1 ? 'one' : null;
   const h = p.date.getHours();
@@ -21,6 +22,7 @@ export function kindOf(p) {
     const r = (v / TH[k]) * (WEAK[k] || 1);
     if (r > best) { best = r; scene = k; }
   }
+  if (!scene && p.hint) return { who, scene: p.hint, hinted: true };
   return { who, scene };
 }
 export const keyOf = (k) => (k.who && k.scene && LINES[`who+${k.scene}`] ? `who+${k.scene}` : k.scene || k.who || null);
@@ -60,6 +62,15 @@ export const LINES = {
   'who+play': ['놀 때는 / *진심*.', '신나면 / *된 거다*.'],
 };
 
+// 이야기에서 짐작한 분위기로 붙이는 문구: 사진에 그것이 찍혔는지는 모르니, 그날 전체에 맞는 말만 쓴다
+export const HINT = {
+  sea: ['바다는 / 언제나 *옳다*.', '바다 보러 / *왔다*.', '여기, / *바다*.'],
+  mountain: ['오늘은 / *산*.', '올라오길 / *잘했다*.', '산은 / 언제나 *좋다*.'],
+  snow: ['추워도 / *좋았다*.', '하얀 / *날*.', '겨울은 / *이 맛*.'],
+  camp: ['오늘 집은 / *여기*.', '집 밖에 / 지은 *집*.'],
+  celebrate: ['*축하해*.', '오늘은 / *좋은 날*.', '축하는 / *같이*.'],
+};
+
 // 같은 갈래 사진이 여럿 모였을 때 박자마다 한 덩어리씩 얹는 말
 export const RIFFS = {
   food: [['먹고,', '또 먹고,', '*또 먹었다*.'], ['한 접시,', '두 접시,', '*세 접시*.'], ['맛있는 건', '*한 번 더*.']],
@@ -92,8 +103,8 @@ export const RECAP = {
 // 사진 한 장에 붙일 문구를 고른다(한 번 쓴 문구는 다시 쓰지 않는다). 없으면 null
 export function lineFor(p, used, seed = 0) {
   const k = kindOf(p);
-  for (const key of [keyOf(k), k.scene, k.who]) {
-    const pool = key && LINES[key];
+  for (const key of k.hinted ? ['~' + k.scene, k.who] : [keyOf(k), k.scene, k.who]) {
+    const pool = key && (key[0] === '~' ? HINT[key.slice(1)] : LINES[key]);
     if (!pool) continue;
     for (let i = 0; i < pool.length; i++) {
       const l = pool[(i + seed) % pool.length];
@@ -103,4 +114,4 @@ export function lineFor(p, used, seed = 0) {
   return null;
 }
 // 문구를 붙일 만큼 내용이 뚜렷한가 (장면 갈래가 있으면 2, 사람만 있으면 1)
-export const signal = (p) => { const k = kindOf(p); return k.scene ? 2 : k.who ? 1 : 0; };
+export const signal = (p) => { const k = kindOf(p); return k.scene && !k.hinted ? 2 : k.scene || k.who ? 1 : 0; };

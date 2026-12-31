@@ -50,7 +50,7 @@ export function parseStory(text) {
 // 이야기 줄마다 들어갈 챕터를 정한다 → 챕터 번호별 { title, sentences }
 export function mapStory(photos, text) {
   const chs = chaptersOf(photos), ents = parseStory(text), C = chs.length, res = chs.map(() => null);
-  if (!C || !ents.length) return res;
+  if (!C) return res;
   const idx = ents.map((e) => {
     if (!e.months) return -1;
     let best = -1, bn = 0;
@@ -75,21 +75,41 @@ export function mapStory(photos, text) {
     if (e.title && !res[ci].title) res[ci].title = e.title;
     res[ci].sentences.push(...e.sentences);
   });
+  // 사진 묶음에 직접 적은 이야기는 달을 따질 것 없이 그 묶음의 것이고, 전체 이야기보다 앞선다
+  chs.forEach((ch, ci) => {
+    const note = ch.photos.map((p) => p.note || '').filter((x) => x.trim()).join('\n');
+    if (!note) return;
+    const own = { title: null, sentences: [], noted: true };
+    for (const e of parseStory(note)) { if (e.title && !own.title) own.title = e.title; own.sentences.push(...e.sentences); }
+    if (res[ci]) { own.title = own.title || res[ci].title; own.sentences.push(...res[ci].sentences); }
+    res[ci] = own;
+  });
   res.forEach((r) => r && Object.assign(r, storyRef(r.sentences)));
   return res;
 }
 
+// 이야기에 나온 낱말로 그 묶음 사진의 분위기를 짐작한다(사진에서 읽지 못한 사진에만 쓴다)
+const THEMES = [
+  ['sea', /바다|바닷가|해변|해수욕|서핑|스노클/],
+  ['mountain', /등산|산행|정상에|트레킹|한라산|지리산|설악산|북한산|관악산/],
+  ['snow', /스키|눈썰매|눈사람|눈밭|눈이\s?(?:왔|내렸|쌓)|첫눈/],
+  ['camp', /캠핑|글램핑|차박|텐트/],
+  ['celebrate', /생일|생신|돌잔치|기념일|축하|파티|환갑|칠순|팔순|졸업|입학|합격|승진/],
+];
+
 // 적어 둔 문장을 그대로 옮기지 않고, 영상에 쓸 낱말만 고른다:
 // 나열(성산, 우도, 한라산) · 숫자(10km, 8살, 1등) · 누구와 함께 · 제목 아래 작은 글씨로 쓸 짧은 한 줄
 export function storyRef(sentences) {
-  const out = { cap: null, lists: [], nums: [], withWho: null };
+  const out = { cap: null, lists: [], nums: [], withWho: null, theme: null };
+  const all = sentences.join(' ');
+  for (const [k, re] of THEMES) if (re.test(all)) { out.theme = k; break; }
   for (const sen of sentences) {
     const items = sen.split(/\s*[,·、/]\s*/).map((x) => x.trim()).filter(Boolean);
     if (items.length >= 3 && items.length <= 8 && items.every((x) => len(x) <= 7)) { out.lists.push(items); continue; }
     let m;
     if ((m = /(\d{1,3})\s?(km|킬로미터|킬로|살|주년)/i.exec(sen))) out.nums.push({ n: +m[1], unit: /^k|킬로/i.test(m[2]) ? 'km' : m[2], count: true });
     else if ((m = /(\d{1,3})\s?(등|학년|kg|번째|권|개국)/.exec(sen))) out.nums.push({ n: +m[1], unit: m[2] });
-    if (!out.withWho && (m = /([가-힣A-Za-z][가-힣A-Za-z ,]{0,14}?)(와|과|랑|하고)\s?(?:함께|같이)/.exec(sen))) out.withWho = [m[1].trim() + m[2], '*함께*.'];
+    if (!out.withWho && (m = /([가-힣A-Za-z][가-힣A-Za-z ,]{0,14}?)(와|과|랑|하고)\s?(?:함께|같이)/.exec(sen))) { out.withWho = [m[1].trim() + m[2], '*함께*.']; continue; }
     if (!out.cap && len(sen) >= 4 && len(sen) <= 22) out.cap = sen;
   }
   return out;

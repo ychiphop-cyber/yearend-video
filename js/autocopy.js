@@ -40,6 +40,7 @@ export function autoCopy(photos, storyText = '') {
   }
   if (!photos.length) return;
   const chs = chaptersOf(photos), used = new Map(), story = mapStory(photos, storyText);
+  chs.forEach((ch, ci) => { const th = (story[ci] && story[ci].theme) || null; ch.photos.forEach((p) => { p.hint = th; }); });
   const count = (l) => used.get(l.replace(/\d+시/g, '#시')) || 0;
   const mark = (l) => used.set(l.replace(/\d+시/g, '#시'), count(l) + 1);
   const least = (lines) => lines.reduce((b, l) => (count(l) < count(b) ? l : b), lines[0]);
@@ -58,7 +59,7 @@ export function autoCopy(photos, storyText = '') {
       else if (m !== prevMonth) { title = `${m}월`; sub = days === 1 ? `${a.getDate()}일 ${WD[a.getDay()]}` : info.dateText; }
       else { title = `${m}월 ${a.getDate()}일`; sub = days === 1 ? WD[a.getDay()] : `${b.getMonth() + 1}월 ${b.getDate()}일까지`; }
       // 챕터 사진의 절반 이상이 같은 갈래면 그 갈래를 제목으로 (바다, 캠핑, 눈 …)
-      const cnt = {}; ps.forEach((p) => { const sc = kindOf(p).scene; if (TITLES[sc]) cnt[sc] = (cnt[sc] || 0) + 1; });
+      const cnt = {}; ps.forEach((p) => { const kd = kindOf(p), sc = kd.scene; if (TITLES[sc] && !(kd.hinted && sc === 'celebrate')) cnt[sc] = (cnt[sc] || 0) + 1; });
       const dom = Object.entries(cnt).sort((x, y) => y[1] - x[1])[0];
       if (dom && n >= 3 && dom[1] >= n / 2 && !titled.has(dom[0])) { if (!trip) sub = info.dateText; title = TITLES[dom[0]]; titled.add(dom[0]); }
       if (story[ci] && story[ci].title) { title = story[ci].title; sub = story[ci].cap || info.dateText; } // 적어 둔 일에 나온 낱말이 우선

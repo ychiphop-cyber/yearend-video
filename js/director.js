@@ -132,7 +132,7 @@ export function direct(S, bdIn) {
         // 제목 글자 안에 채울 사진: 가로로 크게 쓸 수 있는 풍경 사진을 먼저
         const hero = ch.photos.filter((p) => !p.clip && fullOK(p)).sort((x, y) => (kindOf(y).who ? 0 : 1) - (kindOf(x).who ? 0 : 1))[0]
           || ch.photos.find((p) => !p.clip && Math.max(p.ow, p.oh) >= 1000);
-        push({ beats: 4, big: ct || info.autoTitle, sub: (meta.sub || '').trim() || info.dateText, th: ci % 2 ? A : I, hero: hero && hero.id, in: ['flash', 'zoom', 'wipe'][ci % 3] }, 'title', { _n: n, _explicit: explicit || !!(story[ci] && story[ci].title) });
+        push({ beats: 4, big: ct || info.autoTitle, sub: (meta.sub || '').trim() || (explicit && story[ci] && story[ci].cap) || info.dateText, th: ci % 2 ? A : I, hero: hero && hero.id, in: ['flash', 'zoom', 'wipe'][ci % 3] }, 'title', { _n: n, _explicit: explicit || !!(story[ci] && story[ci].title) });
       }
       // 며칠짜리 여행은 날짜를 하나씩 센다
       if (days >= 3 && days <= 9 && n >= 8) {
